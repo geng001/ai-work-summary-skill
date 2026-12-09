@@ -24,6 +24,7 @@ HUMAN_END = "<!-- HUMAN:END -->"
 FRONTMATTER_RE = re.compile(r"\A---\r?\n(.*?)\r?\n---(?:\r?\n|\Z)", re.DOTALL)
 KEY_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_-]*):(?:\s*(.*))$")
 LIST_ITEM_RE = re.compile(r"^  -(?:\s+(.*))?$")
+SUMMARY_FIELD_RE = re.compile(r"^(?:[-+*]\s+|\d+[.)]\s+)?([^：:]+)[：:]")
 WORK_ID_RE = re.compile(r"^wrk_([0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 TIME_RE = re.compile(r"^\d{2}:\d{2}:\d{2}\+08:00$")
@@ -78,7 +79,7 @@ SCHEMAS = {
     },
 }
 OPTIONAL_FIELDS = {
-    "work_record": {"time"},
+    "work_record": {"time", "started_at", "completed_at"},
 }
 LIST_FIELDS = {"source_work_ids", "source_daily"}
 PLAIN_SCALAR_FIELDS = {
@@ -265,6 +266,196 @@ def display_record_time(value: str) -> str:
     return parsed.strftime("%H:%M:%S（北京时间）")
 
 
+def goal_time_summary(data: dict[str, object]) -> dict[str, str]:
+    """Chinese display for the goal's own start and completion timestamps."""
+    started = (
+        display_timestamp(str(data["started_at"]))
+        if "started_at" in data
+        else "未记录（缺少时间依据）"
+    )
+    if "completed_at" in data:
+        completed = display_timestamp(str(data["completed_at"]))
+    elif str(data["status"]) in {"IN_PROGRESS", "BLOCKED"}:
+        completed = "尚未完成"
+    else:
+        completed = "未记录（缺少时间依据）"
+    return {"开始时间": started, "完成时间": completed}
+
+
+def legacy_clock_summary(data: dict[str, object]) -> str:
+    if "time" in data:
+        return display_record_time(str(data["time"]))
+    return "时刻未记录"
+
+
+CLEARABLE_TIME_FIELDS = {"started_at", "completed_at", "time"}
+
+
+def extract_clear_time_fields(frontmatter: str) -> tuple[str, set[str]]:
+    """Remove a one-shot correction list so it is never stored in the document."""
+    cleared: list[str] = []
+    kept: list[str] = []
+    collecting = False
+    seen = False
+    for line in frontmatter.splitlines(keepends=True):
+        content = line.rstrip("\r\n")
+        if collecting:
+            if content.startswith("  -"):
+                item = content[3:].strip().strip("'\"")
+                if item not in CLEARABLE_TIME_FIELDS:
+                    raise SafetyError(f"clear_time_fields cannot name {item or 'an empty item'}")
+                if item in cleared:
+                    raise SafetyError(f"clear_time_fields repeats {item}")
+                cleared.append(item)
+                continue
+            if not content.strip():
+                continue
+            collecting = False
+        if content == "clear_time_fields:":
+            if seen:
+                raise SafetyError("duplicate top-level YAML key: clear_time_fields")
+            seen = True
+            collecting = True
+            continue
+        if content.startswith("clear_time_fields:"):
+            raise SafetyError("clear_time_fields must use indented list items")
+        kept.append(line)
+    if seen and not cleared:
+        raise SafetyError("clear_time_fields must name at least one time field")
+    return "".join(kept), set(cleared)
+
+
+def require_preserved_times(old: dict[str, object], new: dict[str, object], cleared: set[str]) -> None:
+    """Ordinary omission is not a request to delete a stored time."""
+    for key in sorted(cleared):
+        if key in new:
+            raise SafetyError(f"{key} cannot be set while named in clear_time_fields")
+    status = str(new.get("status", ""))
+    for key in ("started_at", "completed_at", "time"):
+        if key in old and key not in new and key not in cleared:
+            if key == "completed_at" and status in {"IN_PROGRESS", "BLOCKED"}:
+                continue
+            raise SafetyError(
+                f"update omits existing {key}; keep it, submit a corrected value, "
+                "or name it in clear_time_fields when that stored value is wrong"
+            )
+
+
+def summary_fields(managed: str, heading: str) -> dict[str, list[str]]:
+    fields: dict[str, list[str]] = {}
+    for line in summary_block(managed, heading):
+        match = SUMMARY_FIELD_RE.match(line)
+        if match:
+            label = match.group(1).strip(" *_\t")
+            fields.setdefault(label, []).append(line)
+    return fields
+
+
+def require_exact_summary_fields(fields: dict[str, list[str]], expected: dict[str, str]) -> None:
+    for label, value in expected.items():
+        expected_line = f"- {label}：{value}"
+        if fields.get(label) != [expected_line]:
+            raise SafetyError(
+                f"AI-managed summary must contain exactly one matching field: {expected_line}"
+            )
+
+
+def validate_work_record_summary(data: dict[str, object], managed: str) -> None:
+    """Accept either the goal-time summary or a legacy occurrence-clock summary."""
+    fields = summary_fields(managed, "## 记录摘要")
+    labels = set(fields)
+    new_labels = {"开始时间", "完成时间"}
+    has_new_label = bool(labels & new_labels)
+    has_legacy_label = "工作时间" in labels
+    has_span = "started_at" in data or "completed_at" in data
+    has_time = "time" in data
+    if has_new_label and new_labels - labels:
+        missing = "、".join(sorted(new_labels - labels))
+        raise SafetyError(f"work record summary must include both goal time fields; missing {missing}")
+    if has_span and not has_new_label:
+        raise SafetyError("started_at and completed_at require 开始时间 and 完成时间 summary lines")
+    if has_time and not has_legacy_label:
+        raise SafetyError("legacy time requires a 工作时间 summary line")
+    if not has_new_label and not has_legacy_label:
+        raise SafetyError("work record summary must show goal times or the legacy occurrence clock")
+
+    expected = {
+        "文档类型": f"{DOCUMENT_TYPE_LABELS['work_record']}（work_record）",
+        "工作类型": f"{WORK_TYPE_LABELS[str(data['work_type'])]}（{data['work_type']}）",
+        "当前状态": f"{STATUS_LABELS[str(data['status'])]}（{data['status']}）",
+        "工作日期": str(data["date"]),
+        "创建时间": display_timestamp(str(data["created_at"])),
+        "更新时间": display_timestamp(str(data["updated_at"])),
+    }
+    if has_new_label or has_span:
+        expected.update(goal_time_summary(data))
+    if has_legacy_label or has_time:
+        expected["工作时间"] = legacy_clock_summary(data)
+    require_exact_summary_fields(fields, expected)
+
+
+def neutralize_summary_field(managed: str, heading: str, label: str, display: str) -> str:
+    """Replace one field inside a summary. The same wording elsewhere stays in place."""
+    needle = f"- {label}：{display}"
+    lines = managed.splitlines(keepends=True)
+    stripped = [line.strip() for line in lines]
+    if stripped.count(heading) != 1:
+        return managed
+    start = stripped.index(heading) + 1
+    end = next(
+        (index for index in range(start, len(stripped)) if stripped[index].startswith("## ")),
+        len(stripped),
+    )
+    for index in range(start, end):
+        if stripped[index] != needle:
+            continue
+        ending = ""
+        if lines[index].endswith("\r\n"):
+            ending = "\r\n"
+        elif lines[index].endswith("\n"):
+            ending = "\n"
+        lines[index] = f"- {label}：<revision>{ending}"
+        break
+    return "".join(lines)
+
+
+def same_maintenance_revision(
+    old_data: dict[str, object],
+    old_managed: str,
+    new_data: dict[str, object],
+    new_managed: str,
+    yaml_key: str,
+    heading: str,
+    label: str,
+) -> bool:
+    """True when YAML and prose match after ignoring one summary maintenance line."""
+    old_stable = {key: value for key, value in old_data.items() if key != yaml_key}
+    new_stable = {key: value for key, value in new_data.items() if key != yaml_key}
+    if old_stable != new_stable:
+        return False
+    old_body = neutralize_summary_field(
+        old_managed.strip("\r\n"), heading, label, display_timestamp(str(old_data[yaml_key]))
+    )
+    new_body = neutralize_summary_field(
+        new_managed.strip("\r\n"), heading, label, display_timestamp(str(new_data[yaml_key]))
+    )
+    return old_body == new_body
+
+
+def same_report_revision(old_data: dict[str, object], old_managed: str, new_data: dict[str, object], new_managed: str) -> bool:
+    """True when a report differs only by generated_at and its summary line."""
+    return same_maintenance_revision(
+        old_data, old_managed, new_data, new_managed, "generated_at", "## 报告摘要", "生成时间"
+    )
+
+
+def same_work_record_revision(old_data: dict[str, object], old_managed: str, new_data: dict[str, object], new_managed: str) -> bool:
+    """True when only the record maintenance timestamp differs."""
+    return same_maintenance_revision(
+        old_data, old_managed, new_data, new_managed, "updated_at", "## 记录摘要", "更新时间"
+    )
+
+
 def summary_block(managed: str, heading: str) -> list[str]:
     lines = [line.strip() for line in managed.splitlines()]
     if lines.count(heading) != 1:
@@ -274,9 +465,22 @@ def summary_block(managed: str, heading: str) -> list[str]:
     return [line for line in lines[start:end] if line]
 
 
-def validate_readable_managed_content(data: dict[str, object], managed: str) -> None:
+def validate_readable_managed_content(
+    data: dict[str, object], managed: str, *, allow_legacy: bool = False
+) -> None:
     """Keep the Chinese display layer synchronized with machine frontmatter."""
     lines = [line.strip() for line in managed.splitlines() if line.strip()]
+    uses_goal_time = (
+        str(data.get("document_type")) == "work_record"
+        and ("started_at" in data or "completed_at" in data)
+    )
+    if (
+        allow_legacy
+        and not uses_goal_time
+        and "## 记录摘要" not in lines
+        and "## 报告摘要" not in lines
+    ):
+        return
     if not lines or not lines[0].startswith("# ") or lines[0].startswith("## "):
         raise SafetyError("AI-managed content must start with one human-readable H1 title")
     title = lines[0][2:].strip()
@@ -286,45 +490,19 @@ def validate_readable_managed_content(data: dict[str, object], managed: str) -> 
     document_type = str(data["document_type"])
     if title in {str(data.get("work_id", "")), "工作记录标题"}:
         raise SafetyError("work record H1 title must describe the work instead of repeating an ID or placeholder")
-
     if document_type == "work_record":
-        block = summary_block(managed, "## 记录摘要")
-        if "time" in data:
-            time_line = f"- 工作时间：{display_record_time(str(data['time']))}"
-        else:
-            time_line = "- 工作时间：时刻未记录"
-        time_lines = [line for line in block if line.startswith("- 工作时间：")]
-        if time_lines != [time_line]:
-            raise SafetyError("AI-managed summary time does not match frontmatter")
-        required = {
-            f"- 文档类型：{DOCUMENT_TYPE_LABELS[document_type]}（{document_type}）",
-            f"- 工作类型：{WORK_TYPE_LABELS[str(data['work_type'])]}（{data['work_type']}）",
-            f"- 当前状态：{STATUS_LABELS[str(data['status'])]}（{data['status']}）",
-            f"- 工作日期：{data['date']}",
-            time_line,
-            f"- 创建时间：{display_timestamp(str(data['created_at']))}",
-            f"- 更新时间：{display_timestamp(str(data['updated_at']))}",
-        }
-    elif document_type == "daily_report":
-        block = summary_block(managed, "## 报告摘要")
-        required = {
-            f"- 文档类型：{DOCUMENT_TYPE_LABELS[document_type]}（{document_type}）",
-            f"- 报告日期：{data['date']}",
-            f"- 对应周次：{data['week_id']}",
-            f"- 生成时间：{display_timestamp(str(data['generated_at']))}",
-        }
-    else:
-        block = summary_block(managed, "## 报告摘要")
-        required = {
-            f"- 文档类型：{DOCUMENT_TYPE_LABELS[document_type]}（{document_type}）",
-            f"- 对应周次：{data['week_id']}",
-            f"- 报告周期：{data['period_start']} 至 {data['period_end']}",
-            f"- 生成时间：{display_timestamp(str(data['generated_at']))}",
-        }
+        validate_work_record_summary(data, managed)
+        return
 
-    missing = sorted(required - set(block))
-    if missing:
-        raise SafetyError("AI-managed summary is missing or inconsistent: " + "; ".join(missing))
+    expected = {"文档类型": f"{DOCUMENT_TYPE_LABELS[document_type]}（{document_type}）"}
+    heading = "## 报告摘要"
+    expected["对应周次"] = str(data["week_id"])
+    expected["生成时间"] = display_timestamp(str(data["generated_at"]))
+    if document_type == "daily_report":
+        expected["报告日期"] = str(data["date"])
+    else:
+        expected["报告周期"] = f"{data['period_start']} 至 {data['period_end']}"
+    require_exact_summary_fields(summary_fields(managed, heading), expected)
 
 
 def validate_string_list(data: dict[str, object], key: str, item_validator=None) -> list[str]:
@@ -367,10 +545,20 @@ def validate_frontmatter(data: dict[str, object]) -> None:
                 datetime.strptime(time_value, "%H:%M:%S%z")
             except ValueError as exc:
                 raise SafetyError("time must contain a valid clock time") from exc
+        for key in ("started_at", "completed_at"):
+            if key in data:
+                validate_timestamp(require_string(data, key), key)
+        if "started_at" in data and "completed_at" in data:
+            started = datetime.fromisoformat(str(data["started_at"]).replace("Z", "+00:00"))
+            completed = datetime.fromisoformat(str(data["completed_at"]).replace("Z", "+00:00"))
+            if started > completed:
+                raise SafetyError("started_at must not be later than completed_at")
         if require_string(data, "work_type") not in WORK_TYPES:
             raise SafetyError("work_type is not allowed")
         if require_string(data, "status") not in STATUSES:
             raise SafetyError("status is not allowed")
+        if str(data["status"]) in {"IN_PROGRESS", "BLOCKED"} and "completed_at" in data:
+            raise SafetyError("IN_PROGRESS and BLOCKED work records must not include completed_at")
         for key in ("project", "source_ai", "source_ref"):
             require_string(data, key)
         for key in ("created_at", "updated_at"):
@@ -408,10 +596,10 @@ def parse_managed_document(text: str) -> tuple[dict[str, object], str, str]:
     for marker in (AI_START, AI_END, HUMAN_START, HUMAN_END):
         if text.count(marker) != 1:
             raise SafetyError(f"file must contain exactly one {marker}")
-    ai_start = text.index(AI_START, match.end())
-    ai_end = text.index(AI_END, ai_start + len(AI_START))
-    human_start = text.index(HUMAN_START, ai_end + len(AI_END))
-    human_end = text.index(HUMAN_END, human_start + len(HUMAN_START))
+    ai_start = text.index(AI_START)
+    ai_end = text.index(AI_END)
+    human_start = text.index(HUMAN_START)
+    human_end = text.index(HUMAN_END)
     if not (match.end() <= ai_start < ai_end < human_start < human_end):
         raise SafetyError("managed and human markers are reversed or nested")
     if text[match.end():ai_start].strip():
@@ -524,8 +712,12 @@ def fingerprint_sources(
             text = raw.decode("utf-8")
         except UnicodeDecodeError as exc:
             raise SafetyError(f"source file is not valid UTF-8: {source}") from exc
-        data, _, _ = parse_managed_document(text)
-        validate_relationship_paths(root, data)
+        try:
+            data, managed, _ = parse_managed_document(text)
+            validate_readable_managed_content(data, managed, allow_legacy=True)
+            validate_relationship_paths(root, data)
+        except SafetyError as exc:
+            raise SafetyError(f"{source}: {exc}") from exc
         if data["document_type"] == "work_record":
             work_id = str(data["work_id"])
             content_hash = hashlib.sha256(raw).hexdigest()
@@ -583,9 +775,9 @@ def validate_report_source_binding(
     root = canonical(root)
     resolved_sources: list[Path] = []
     source_keys: set[str] = set()
-    source_work_ids: set[str] = set()
+    work_record_dates: dict[str, date] = {}
     source_daily: set[str] = set()
-    daily_work_ids: set[str] = set()
+    daily_work_ids: dict[date, set[str]] = {}
     target_date = date.fromisoformat(str(data["date"])) if document_type == "daily_report" else None
     period_start = (
         date.fromisoformat(str(data["period_start"])) if document_type == "weekly_report" else None
@@ -616,23 +808,24 @@ def validate_report_source_binding(
                 raise SafetyError("daily reports accept only work records as source files")
             if source_date != target_date:
                 raise SafetyError("daily report source work record date does not match report date")
-            source_work_ids.add(str(source_data["work_id"]))
+            work_record_dates[str(source_data["work_id"])] = source_date
         else:
             assert period_start is not None and period_end is not None
             if source_type == "work_record":
                 if source_date is None or not period_start <= source_date <= period_end:
                     raise SafetyError("weekly report source work record date is outside the weekly period")
-                source_work_ids.add(str(source_data["work_id"]))
+                work_record_dates[str(source_data["work_id"])] = source_date
             elif source_type == "daily_report":
                 if source_date is None or not period_start <= source_date <= period_end:
                     raise SafetyError("weekly report source daily date is outside the weekly period")
                 source_daily.add(resolved.relative_to(root).as_posix())
-                daily_work_ids.update(str(item) for item in source_data["source_work_ids"])
+                daily_work_ids[source_date] = {str(item) for item in source_data["source_work_ids"]}
             else:
                 raise SafetyError("weekly reports accept only daily reports and work records as source files")
         resolved_sources.append(resolved)
 
     declared_work_ids = set(data["source_work_ids"])
+    source_work_ids = set(work_record_dates)
     if source_work_ids != declared_work_ids:
         raise SafetyError("source_work_ids do not match the actual source work records")
     if document_type == "weekly_report":
@@ -640,10 +833,17 @@ def validate_report_source_binding(
             raise SafetyError("weekly reports require at least one source daily report")
         if not source_work_ids:
             raise SafetyError("weekly reports require at least one source work record")
-        if daily_work_ids != source_work_ids:
+        if {work_id for ids in daily_work_ids.values() for work_id in ids} != source_work_ids:
             raise SafetyError(
                 "source work records do not match the work IDs declared by the source daily reports"
             )
+        for daily_date, work_ids in sorted(daily_work_ids.items()):
+            for work_id in sorted(work_ids):
+                record_date = work_record_dates[work_id]
+                if record_date != daily_date:
+                    raise SafetyError(
+                        f"source daily report {daily_date} references {work_id} dated {record_date}"
+                    )
         if source_daily != set(data["source_daily"]):
             raise SafetyError("source_daily does not match the actual source daily reports")
 
@@ -659,12 +859,16 @@ def write_document(
     managed_file: Path,
     source_files: list[Path] | None = None,
     supplement_files: list[Path] | None = None,
+    force_regenerate: bool = False,
 ) -> str:
     root = canonical(root)
     path = require_within(root, path, "target path")
     frontmatter = read_utf8_exact(frontmatter_file)
     managed = read_utf8_exact(managed_file)
+    frontmatter, cleared_times = extract_clear_time_fields(frontmatter)
     new_data = parse_frontmatter(frontmatter.strip("\r\n"))
+    if force_regenerate and new_data["document_type"] == "work_record":
+        raise SafetyError("force-regenerate applies only to daily and weekly reports")
     validate_readable_managed_content(new_data, managed)
     validate_relationship_paths(root, new_data)
     validate_report_source_binding(
@@ -679,7 +883,7 @@ def write_document(
 
     if path.exists():
         old_text = read_utf8_exact(path)
-        old_data, _, human_inner = parse_managed_document(old_text)
+        old_data, old_managed, human_inner = parse_managed_document(old_text)
         if old_data["document_type"] != new_data["document_type"]:
             raise SafetyError("document_type cannot change during update")
         if new_data["document_type"] == "work_record":
@@ -687,20 +891,39 @@ def write_document(
                 raise SafetyError("work_id cannot change during update")
             if old_data["created_at"] != new_data["created_at"]:
                 raise SafetyError("created_at cannot change during update")
-        elif old_data["source_fingerprint"] == new_data["source_fingerprint"]:
-            old_stable = {key: value for key, value in old_data.items() if key != "generated_at"}
-            new_stable = {key: value for key, value in new_data.items() if key != "generated_at"}
-            if old_stable == new_stable:
-                return "unchanged"
+            require_preserved_times(old_data, new_data, cleared_times)
+        elif cleared_times:
+            raise SafetyError("clear_time_fields applies only to work records")
         action_if_changed = "updated"
     else:
+        if cleared_times:
+            raise SafetyError("clear_time_fields is only valid when updating an existing record")
+        old_data = None
+        old_managed = None
         old_text = None
         human_inner = "\n"
         action_if_changed = "created"
 
     new_text = build_document(frontmatter, managed, human_inner)
+    parse_managed_document(new_text)
     if old_text == new_text:
         return "unchanged"
+    if (
+        old_data is not None
+        and old_managed is not None
+        and new_data["document_type"] == "work_record"
+        and same_work_record_revision(old_data, old_managed, new_data, managed)
+    ):
+        return "unchanged"
+    if old_data is not None and new_data["document_type"] != "work_record":
+        if force_regenerate:
+            if old_managed is not None and same_report_revision(old_data, old_managed, new_data, managed):
+                return "unchanged"
+        else:
+            old_stable = {key: value for key, value in old_data.items() if key != "generated_at"}
+            new_stable = {key: value for key, value in new_data.items() if key != "generated_at"}
+            if old_stable == new_stable:
+                return "unchanged"
 
     atomic_write(path, new_text)
     return action_if_changed
@@ -732,6 +955,11 @@ def build_parser() -> argparse.ArgumentParser:
     write.add_argument("--managed-file", required=True, type=Path)
     write.add_argument("--source-file", action="append", type=Path)
     write.add_argument("--supplement-file", action="append", type=Path)
+    write.add_argument(
+        "--force-regenerate",
+        action="store_true",
+        help="rewrite a daily or weekly report when its text changes but its sources do not",
+    )
 
     return parser
 
@@ -768,6 +996,7 @@ def main() -> int:
                     args.managed_file,
                     args.source_file,
                     args.supplement_file,
+                    force_regenerate=args.force_regenerate,
                 )
             )
         else:

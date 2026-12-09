@@ -62,7 +62,8 @@ When evidence is missing, preserve the work as non-complete and state what is mi
 - Use the visible task context and explicitly supplied evidence.
 - For a new record, generate the stable ID with `python scripts/work_summary_io.py new-id` and determine its path with the helper's `paths` command.
 - For an update, preserve the existing `work_id`; require an explicit path, ID, or other unambiguous reference. Ask when identity is uncertain. Do not match an existing record by similar wording.
-- Capture the goal, work type, project, source, actual result, deliverables, decisions, verification, status, risks, next actions, and evidence locations.
+- Before writing prose, read [references/report-writing.md](references/report-writing.md). Capture the goal, project, source, actual result, and status. Add a deliverable, decision, verification limit, risk, next action, or evidence location only when that fact is not already stated in the result.
+- Record `started_at` and `completed_at` using the protocol's goal-time rules. These rules are the same for the current-task and date-backfill actions. On a new record, omit a timestamp that has no evidence, name that gap in the summary and in `证据` when the precision is limited, and still write the record. On an update, resubmit stored times; do not drop them because this pass lacks context. Use `clear_time_fields` only for a stored time that is affirmatively wrong. Do not give `IN_PROGRESS` or `BLOCKED` a `completed_at`. Do not lower `status` because a timestamp is missing, and do not add legacy `time` to a new record.
 
 ### Backfill work records for a specified date
 
@@ -77,7 +78,7 @@ This action fills in missing work records. It is not a daily report and must not
 - Treat recovered summaries, omitted outputs, truncation notices, and placeholders as incomplete evidence. They may identify a candidate goal, but they do not by themselves prove its exact result, occurrence date, or completion. Report the retrieval gap and keep affected records non-complete or leave them unrecorded when the date itself is unsupported.
 - Do not scan the project for evidence or open paths that appear only inside chat history. A path becomes readable evidence only when the user explicitly names it in the current request.
 - Follow [references/protocol.md](references/protocol.md) for date attribution, goal identity, same-day dedup, status, and which headings to write. Each result is an ordinary `work_record`; do not add fields or call `fingerprint-sources`.
-- When the occurrence date is reliable but no clock time is supported, still write the work record and omit `time`. Do not skip the goal.
+- Use the same goal-time and update-protection rules as recording the current task. When the occurrence date is reliable but a new record's `started_at` or `completed_at` is unsupported, still write the work record and omit only that field. Do not skip the goal, invent a clock, copy legacy `time` into either field, or record a later completion against the requested date.
 - Before any create or update, read the date directory and stop the whole action with no writes if a managed file is malformed or two files share a `work_id`.
 - Create a new record with `new-id`, `paths`, and `write-document`. Update a reliable match with `paths` and `write-document` only. Keep that record's `work_id` and `created_at`. Leave the file unchanged when it already states the same facts.
 - After reporting, stop. Daily and weekly reports remain separate explicit actions.
@@ -86,7 +87,7 @@ This action fills in missing work records. It is not a daily report and must not
 
 - Before drafting the report, read [references/report-writing.md](references/report-writing.md) and follow it for content selection, compression, organization, and reader-facing expression.
 - Read only managed records for the requested date, the existing managed daily report, and explicitly supplied additions.
-- Run the helper's `fingerprint-sources` command over all selected source records before generation. Pass each user-explicit supplemental file with `--supplement-file`. For supplemental text supplied directly in the current task, place its normalized text in a temporary file and pass that file the same way. Stop on invalid managed documents or conflicting duplicate `work_id` values. Skip generation and writing only when the combined fingerprint and every system property except `generated_at` match the existing report.
+- Run the helper's `fingerprint-sources` command over all selected source records before generation. Pass each user-explicit supplemental file with `--supplement-file`. For supplemental text supplied directly in the current task, place its normalized text in a temporary file and pass that file the same way. Stop on invalid managed documents or conflicting duplicate `work_id` values. Skip generation and writing only when the user did not explicitly ask to regenerate, refresh, correct, or reorganize this report, and the combined fingerprint and every system property except `generated_at` match the existing report. When the user did ask, draft the report again and pass `--force-regenerate`. Do not edit source records or change the fingerprint to force a write.
 - Aggregate by work goal, not by file, chat, or commit. Keep uncertain goals separate unless the user confirms a merge.
 - Preserve source `work_id` values and the corresponding weekly-report relationship.
 - If no usable work records exist, report the absence and do not create a normal-looking empty report.
@@ -95,7 +96,7 @@ This action fills in missing work records. It is not a daily report and must not
 
 - Before drafting the report, read [references/report-writing.md](references/report-writing.md) and follow it for content selection, compression, organization, and reader-facing expression.
 - Read the period's managed daily reports, their directly related work records, existing human region, and explicitly supplied additions.
-- Run `fingerprint-sources` over every selected daily report and directly related work record, adding each user-explicit supplemental file or temporary normalized supplemental-text file with `--supplement-file`. Stop on invalid managed documents or conflicting duplicate `work_id` values. Skip generation and writing only when the combined fingerprint and every system property except `generated_at` match the existing report.
+- Run `fingerprint-sources` over every selected daily report and directly related work record, adding each user-explicit supplemental file or temporary normalized supplemental-text file with `--supplement-file`. Stop on invalid managed documents or conflicting duplicate `work_id` values. Skip generation and writing only when the user did not explicitly ask to regenerate, refresh, correct, or reorganize this report, and the combined fingerprint and every system property except `generated_at` match the existing report. When the user did ask, draft the report again and pass `--force-regenerate`. Do not edit source records or change the fingerprint to force a write.
 - The user names the week with one date inside it, not with an ISO week number. Resolve that date through `paths` and use the returned Monday–Sunday period. State that period and `week_id` in the completion report. Do not ask the user to calculate the week number.
 - If the user gives only a week ID, use it. If a date and a week ID disagree, or no date and no week ID are given, ask for one date and stop. “本周” means the ISO week containing today in `Asia/Shanghai`.
 - Use Monday through Sunday and the ISO week ID. Store a cross-month week under the month containing its Monday.
@@ -112,11 +113,13 @@ Use [scripts/work_summary_io.py](scripts/work_summary_io.py) for UUIDv7 generati
 - require the confirmed root for every write and reject canonical targets outside it;
 - preserve the `HUMAN` region byte-for-byte;
 - replace only system YAML and `AI-MANAGED` content;
-- skip a write when the resulting file is unchanged;
+- skip a write when the resulting file is unchanged, including a forced report rewrite whose only difference is `generated_at` and its `生成时间` line;
 - write atomically when content changes.
+
+Pass `--force-regenerate` only when the user explicitly asks to regenerate, refresh, correct, or reorganize a daily or weekly report. The flag does not bypass validation and is rejected for a work record. Omit it for ordinary generation.
 
 Do not repair malformed markers, duplicate `work_id` values, ambiguous paths, or conflicting material facts automatically. Stop and show the exact conflict.
 
 ## Completion report
 
-Report the action, files created/updated/skipped, source records used, status limitations, conflicts, and any missing evidence. For date backfill, also report the date, the project filter when one was named, whether saved current-chat history was retrieved, the covered time range and any truncation or pagination gap, how many independent goals were identified, each created or reused `work_id`, and every unrecorded item with one reason: date uncertain, project unclear, excluded by the named project, ambiguous match with an existing record, insufficient factual basis, or not work content. A goal with a reliable date but no supported clock is written with `time` omitted; report that missing clock as a limitation, not as a skip. A non-complete status on a written record is also a status limitation, not a skip. Do not install, publish, send, or start another action without a new explicit request.
+Report the action, files created/updated/skipped, source records used, status limitations, conflicts, and any missing evidence. For date backfill, also report the date, the project filter when one was named, whether saved current-chat history was retrieved, the covered time range and any truncation or pagination gap, how many independent goals were identified, each created or reused `work_id`, and every unrecorded item with one reason: date uncertain, project unclear, excluded by the named project, ambiguous match with an existing record, insufficient factual basis, or not work content. A goal with a reliable date but no supported `started_at` or `completed_at` is still written; report each missing goal timestamp as a limitation, not as a skip. Do not describe zero-filled seconds as a measured time. A non-complete status on a written record is also a status limitation, not a skip. Do not install, publish, send, or start another action without a new explicit request.
