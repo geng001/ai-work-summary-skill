@@ -41,14 +41,16 @@ work-summary/
 |-- 日报/
 |   `-- YYYY/MM/YYYY-MM-DD 工作日报.md
 `-- 周报/
-    `-- YYYY/MM/YYYY-Www 工作周报.md
+    `-- YYYY/MM/YYYY-Www（MM月DD日-MM月DD日）工作周报.md
 ```
 
 Daily reports retain the corresponding weekly-report path, and weekly reports retain the daily-report paths actually used as sources. A cross-month week is stored under the month containing that ISO week's start date.
 
 ## Machine Fields and Human Display
 
-YAML frontmatter keeps stable machine formats for validation and interchange: `YYYY-MM-DD` dates, `HH:MM:SS+08:00` record times when an occurrence clock is known, timezone-aware RFC 3339 timestamps, and `wrk_<UUIDv7>` identities. The `T` separator and `+08:00` offset are intentional and must not be removed, and translated labels are not appended to enum values. When no occurrence clock is known, `time` is omitted and the summary says the clock was not recorded.
+YAML frontmatter keeps stable machine formats for validation and interchange: `YYYY-MM-DD` dates, optional timezone-aware RFC 3339 `started_at` and `completed_at` values, and `wrk_<UUIDv7>` identities. The `T` separator and `+08:00` offset are intentional and must not be removed, and translated labels are not appended to enum values. A missing goal timestamp is omitted and the summary says the evidence is missing, or that unfinished work has no completion time. Legacy `time` remains an occurrence clock on older records and is not rewritten into either new field.
+
+A record can still be written when a goal time is missing. Restoring real history depends on the host supplying the thread identity, the saved history, and any timestamps that belong to the goal. This host path has not shown pre-compaction paging or per-goal clocks. Authorized materials and the missing-time fallback have isolated evidence. Do not copy a session's first or last clock onto every goal. An ordinary daily or weekly run does not rewrite a report whose sources are unchanged. Rewriting the managed text requires an explicit request to regenerate, refresh, correct, or reorganize it. Do not let two writers update one managed file at the same time, and do not edit its HUMAN region while a run is writing it. Daily and weekly items use the Chinese goal as their heading and keep `work_id` for traceability.
 
 The Markdown body is the readable layer. It uses a meaningful Chinese title and a summary that displays document type, work type, status, and time in Chinese while retaining the original enum code in parentheses. The helper verifies that this summary matches the frontmatter. UUIDv7 provides unique identities whose time component roughly reflects creation order; `work_id` is not a task-priority number.
 
@@ -111,16 +113,21 @@ ai-work-summary-skill/
     |-- agents/
     |   `-- openai.yaml
     |-- references/
-    |   `-- protocol.md
-    `-- scripts/
-        `-- work_summary_io.py
+    |   |-- protocol.md
+    |   `-- report-writing.md
+    |-- scripts/
+    |   `-- work_summary_io.py
+    `-- tests/
+        `-- test_work_summary_io.py
 ```
 
-The root documents describe and verify the project. Only the nested `ai-work-summary-skill/` directory is required for installation.
+The root documents explain and verify the project. Runtime requires `SKILL.md`, `agents/openai.yaml`, `references/`, and `scripts/work_summary_io.py`. `tests/` may remain beside those files and is not loaded at runtime.
 
 ## Project Status
 
-The previous version completed contract review, read-only review, and isolated behavioral validation. This machine/display-layer update passed official structural validation and targeted regression checks; a full behavioral Eval has not been rerun. Date backfill now includes recoverable saved history from the current chat, but current-chat resolution, pagination, compaction-summary handling, and truncation behavior still require isolated behavioral Eval. The validation history distinguishes structural checks from behavioral evidence.
+Work records, daily reports, weekly reports, optional start and completion times, missing-time fallback, legacy `time`, status judgment, explicit report refresh, and the 15 regression tests have local verification and earlier independent-review evidence.
+
+Date backfill follows the protocol when the host supplies the current chat identity, saved history, and timestamps. This call chain has not shown pre-compaction paging or per-goal clocks. Without those inputs the Skill stops or degrades; that limit is not a passed host acceptance test. External automation, local installation, scheduled tasks, and the formal archive are outside this Skill delivery.
 
 ## License
 
