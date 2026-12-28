@@ -241,9 +241,13 @@ AI-managed headings:
 ## 来源与对应周报
 ```
 
-Sections after `报告摘要` are optional. Use one only when it adds a fact the reader cannot already see in another section. [report-writing.md](report-writing.md) decides what each section keeps.
+The heading list names the allowed daily-report sections. It is not a requirement to fill every section. `报告摘要` is required. Keep `来源与对应周报` for the goal-to-source mapping and the weekly-report relationship. Other sections after `报告摘要` are optional. Use one only when it adds a fact the reader cannot already see in another section. Business reporting text should stay readable and copyable without the YAML, report summary, or source section. [report-writing.md](report-writing.md) decides what each section keeps.
 
-Each reported goal must identify its source `work_id` values. Regenerate the whole AI region when managed sources change; preserve the human region exactly.
+Keep YAML `source_work_ids`, `source_fingerprint`, `week_id`, and `weekly_report`. In the AI-managed body, keep one mapping from each reported goal to its source `work_id` values in `来源与对应周报`. Do not repeat full `work_id` values through the business body, and do not list sources both under each work item and again at the end. A goal linked to several managed records keeps every corresponding source.
+
+The report summary still uses the protocol's Chinese document type and English enum. Daily-report business text uses natural Chinese and does not need to repeat English status enums on every work item. Status judgment stays unchanged: do not upgrade unverified, in-progress, blocked, or pending-confirmation work to completed.
+
+Regenerate the whole AI region when managed sources change; preserve the human region exactly.
 
 `weekly_report` must exactly equal the normalized relative weekly path returned by `paths` for the report date.
 
@@ -351,6 +355,8 @@ Keep goals separate when they only share a session, files, a project, or a work 
 Do this before creating a record. Match only against the managed records read from that date directory.
 
 A match is reliable only when the existing record's stated goal, project, and content clearly describe the same outcome. An explicit `work_id` or path from the user identifies that record for the goal the user attached to it. Reuse the file, keep `work_id` and `created_at`, and update `updated_at` only when the AI-managed content or another system field actually changes. Do not write a new revision whose only difference is `updated_at`. Preserve the `HUMAN` region through `write-document`. Adding `started_at` or `completed_at` does not create a new work identity.
+
+For Explorer backfills, keep `source_ref` a single quoted string. Include only session IDs that supplied facts or status evidence for this goal. On a substantive update, retain valid prior references in order, preserve legacy text, and append new contributing IDs once. Separate references with `; `. Stored references grant no read access. Do not rewrite a record solely to add, reorder, or reformat references.
 
 These are not matches: shared keywords, the same files, the same `work_type`, text overlap, or the same date alone. Do not merge by fuzzy similarity.
 

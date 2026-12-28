@@ -1751,3 +1751,76 @@ git diff --check
 ## 结论
 
 本轮质量规则整改的 Helper 回归和静态核对已完成。真实行为复验留待后续独立审查，不在本轮记为通过。
+
+# 2026-12-25 T11-R1 日报写作规则精简整改
+
+## 范围
+
+- 本轮只整改开发仓库中的日报生成规则及对应契约。
+- 修改 `ai-work-summary-skill/references/report-writing.md`、`ai-work-summary-skill/references/protocol.md`、`docs/SKILL_CONTRACT.md` 和本验证记录。
+- 开工前核对：分支 `main`，HEAD `107979123fea7a63395095e45370959b2a7e0a9a`，工作区干净。六个基线文件 SHA256 前十二位与任务给定值一致。仓库根目录不存在 `.codegraph` 索引。
+- 未修改 `SKILL.md`、Helper、Helper 测试、README、正式安装副本、隔离 Skill、已有工作记录或日报。
+- 未读取真实历史转录，未重新生成日报，未执行 Cursor 真实行为复验。
+- 上文历史验证记录保持原有性质。AC-003 补强后的场景目前只是验收规格，不是已通过的行为证据。
+
+## 实际检查与结果
+
+从开发仓库根目录执行：
+
+```powershell
+python -B -m unittest discover -s ai-work-summary-skill/tests -p "test_*.py" -v
+git diff --check
+```
+
+解释器为现有 Python 3.13.15。15 个 Helper 测试全部 `ok`，`Ran 15 tests`，结果 `OK`，退出码 0。`git diff --check` 无输出，退出码 0。
+
+静态核对：
+
+- 契约第 5.2 节已区分必须保留的文件协议和按事实选择的业务章节。`报告摘要` 和 `来源与对应周报` 保留；其余业务章节只有提供独立信息时才写。
+- `protocol.md` 日报标题列表示例已说明不是全部章节必填。周报章节和周报示例未改。
+- 日报业务正文不再要求每个工作事项重复英文状态枚举。报告摘要仍保留中文文档类型及英文枚举。工作记录摘要的状态展示未改。
+- 来源 `work_id` 仍完整保留在 YAML `source_work_ids` 中，并在“来源与对应周报”按目标集中对应一次。业务正文不重复穿插完整 `work_id`。
+- 五种状态、真实性判断、未验证/进行中/阻塞/待确认语义、本地与预发/生产验收区分、调查完成不等于修复完成，均仍保留。只有执行反馈时不得写成已核实完成。
+- 工作记录正文结构、技术信息保留规则、周报规则、授权边界、Helper 命令、来源指纹、同源跳过、增量更新、`--force-regenerate` 和 `HUMAN` 保护未改。
+- 未新增 YAML 字段、映射文件、编号系统、脚本、依赖、评分、自审轮次、固定篇幅或新的执行阶段。
+- AC-003 已按抽象场景补强，覆盖多目标日报的汇报用途、信息压缩、模块展示、状态真实性和来源对应关系。AC-004 原文未改。验收文本未写入真实项目名称、业务模块、日期、具体工作记录或样本数字。
+
+## 行为验收状态
+
+补强后的 AC-003、既有 AC-004，以及 Cursor 真实日报生成复验，本轮均未执行，不写 PASS。静态核对和 Helper 回归不作为真实行为通过依据。
+
+## 结论
+
+本轮日报规则整改的 Helper 回归和静态核对已完成。真实行为复验留待后续独立审查，不在本轮记为通过。
+
+# 2026-12-25 T11-R1.1 日报规则精简及隔离版本最小同步
+
+## 范围
+
+- 本轮只按独立审查确定的内容精简开发版 `report-writing.md`，并在步骤 A 通过后同步两份隔离 Skill 的 `protocol.md` 与 `report-writing.md`。
+- 开发仓库继续保留 T11-R1 对 `protocol.md` 和 `docs/SKILL_CONTRACT.md` 的已审查修改，本轮不再调整这两份文件。
+- 未修改正式安装 Skill、Helper、测试、README、已有工作记录或日报。
+- 未读取真实历史转录，未重新生成日报。
+
+## 实际检查与结果
+
+从开发仓库根目录执行：
+
+```powershell
+python -B -m unittest discover -s ai-work-summary-skill/tests -p "test_*.py" -v
+git diff --check
+```
+
+解释器为现有 Python 3.13.15。15 个 Helper 测试全部 `ok`，`Ran 15 tests`，结果 `OK`，退出码 0。`git diff --check` 无输出，退出码 0。
+
+`report-writing.md` 按审查脚本写入后，SHA256 为 `96992F75503DA61A7072BF89DFAE99A678D111FFDCB794A4D98C06D681EFB7C0`，183 行，15474 字节。工作记录正文、真实性、周报各节如何压缩三节与 HEAD 对应专节一致。日报规则仍保留独立复制、模块分组、来源集中映射、实现与普通验证明细压缩，以及五种状态和证据边界。
+
+步骤 A 通过后，向两份隔离 Skill 各逐字节同步 `references/protocol.md` 和 `references/report-writing.md`。同步后两份隔离目录中的这两个文件均与开发版逐字节一致；隔离 `SKILL.md`、Helper 和 `openai.yaml` 保持原哈希。正式安装 Skill 未修改。
+
+## 行为验收状态
+
+本轮只是规则精简和隔离文件同步，尚未执行 Cursor 真实日报重新生成验收，不写 PASS。
+
+## 结论
+
+规则精简、隔离文件同步、Helper 回归和静态核对已完成。真实日报重新生成验收留待后续独立复核。
