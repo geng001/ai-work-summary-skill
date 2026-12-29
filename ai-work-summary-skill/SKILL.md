@@ -32,17 +32,15 @@ Read [references/protocol.md](references/protocol.md) before processing sources 
 
 ## Evidence and status
 
-Separate facts, inferences, recommendations, human additions and pending decisions. Judge the actual delivery goal and its agreed acceptance scope. Use the protocol's **Status and body** criteria and these five statuses.
+Record how far the user's main task got. Apply **Status and body** in the protocol. Keep reported results, direct observations, inferences and open decisions distinct.
 
-- `COMPLETED` requires explicit user confirmation of acceptance, sufficient verification or a checkable deliverable that meets the goal, including a requested analysis, design, document or prompt.
-- `IN_PROGRESS` means work has begun and remains unfinished.
-- `BLOCKED` requires a named obstacle preventing progress.
-- `PENDING_CONFIRMATION` means a material fact, decision or merge needs user confirmation.
-- `UNVERIFIED` covers a reported or apparent result without adequate verification.
+- `COMPLETED` means the main work is done. For routine work, a concrete, consistent account of what changed and the result can suffice without another review or reply.
+- `IN_PROGRESS` means work is underway and unfinished.
+- `BLOCKED` requires a known obstacle preventing progress.
+- `PENDING_CONFIRMATION` requires a material fact, decision or merge awaiting confirmation.
+- `UNVERIFIED` is for a claimed outcome that remains unclear or materially doubtful when no more specific status applies.
 
-A tool input, commit, file change or execution report alone cannot prove external success, even with hashes or test counts. Mark such claims `UNVERIFIED` unless a different non-complete status fits. Missing tool results alone do not disqualify a valid deliverable. Never invent results or expand access.
-
-Keep accepted goals closed when later checks add scope. Reassess if the user reopens or redefines the goal, evidence overturns the conclusion or the original acceptance criteria remain unmet. Distinguish deployment, functional verification and production acceptance. State remaining gaps by environment. Never promote conflicting results or finished substeps to overall completion. A known mechanism alone cannot establish the cause of a specific incident. Match certainty to evidence throughout.
+Keep optional checks and genuine limitations in the body. Require evidence of the actual effect when the goal itself is a live change, data move, deletion or formal acceptance. Never imply a verification that did not occur or widen access.
 
 ## Large authorized reads
 
@@ -93,14 +91,14 @@ Apply **What may be read** before accessing evidence. Use default backfill unles
 
 For a History Explorer list, use `cursor-history guide` and default to `read --text-only --omit-inherited`. Pass each source's listed `source_revision` via `--expect-revision` on first read. Only if it is null, omit the flag and adopt the returned revision. Keep that revision and the same filters on subsequent pages using `next_offset`. Stop a changed source without mixing versions. Use anchored `context` only for material gaps on the same authorized path and revision. Omit sources marked `exclude_from_business_summary=true` from business records. Report partial coverage. Never infer no work from an empty or partial list. Other inputs and actions do not require Explorer.
 
-Authorized external sources can establish facts, occurrence dates and goal times in `Asia/Shanghai`. Do not backdate later completion. Group by purpose and outcome across phases, keeping independent or uncertain goals separate.
+Authorized external sources can establish facts, occurrence dates and goal times in `Asia/Shanghai`. Do not backdate later completion. Apply **Goal identity** across all authorized sources before choosing a work type or status. Keep steps serving one outcome together and independent or uncertain goals separate.
 
 Before creating or updating records, check all `wrk_*.md` directly in that date's `record_dir` returned by `paths`. Use them only for deduplication and controlled updates. Malformed records or duplicate IDs stop the whole backfill. Reuse reliable matches per **Same-day dedup**. For substantive Explorer updates keep valid prior `source_ref` entries in order and append each new contributing ID once. Leave ambiguous matches untouched and report them. Stored references grant no access. Skip unchanged facts. Stop after backfill without generating reports.
 
 ### Daily and weekly reports
 
-- **Daily.** Read only that date's managed work records, the existing daily report and explicit additions. Keep source work IDs and the weekly relationship.
-- **Weekly.** Resolve the requested week via `paths` under **Root and paths**. Use the Monday–Sunday daily reports, only their directly referenced same-day records, existing human notes and explicit additions. Cross-check the narrative against original records. Report the period and ISO week ID.
+- **Daily.** Read only that date's managed work records, existing daily report and explicit additions. Keep all work IDs and the weekly relationship. Write a short Chinese end-of-day note to yourself. Lead with the outcome in a brief bullet per topic. Combine the same issue across records. Add just the technical context that makes the result or next step clear. Only the source section needs record-by-record coverage.
+- **Weekly.** Resolve the requested week via `paths` under **Root and paths**. Use the Monday–Sunday daily reports, only their directly referenced same-day records, existing human notes and explicit additions. Cross-check the narrative against original records. Report the period and ISO week ID. Highlight outcomes, impact and material follow-up for the user's manager.
 
 Group by goal across records and days. Keep uncertain goals separate. Never use staged notes as sources. Without usable sources, report the gap and stop.
 
@@ -111,7 +109,7 @@ Follow **Update and stop rules**. Before drafting, run `fingerprint-sources` wit
 
 ## Safe persistence
 
-Before drafting, read [references/report-writing.md](references/report-writing.md) and apply its writing and review criteria. Keep records useful for recall and daily reporting, and reports concise. Derive Chinese summaries from YAML. Use a meaningful Chinese H1 and omit empty business sections. Keep key decisions, results and verification limits without copying tool calls.
+After reading the sources, read [references/report-writing.md](references/report-writing.md) before drafting. Apply the section for this action. Derive the Chinese summary from YAML, use a meaningful Chinese H1 and omit empty sections.
 
 Use [scripts/work_summary_io.py](scripts/work_summary_io.py) per **Helper commands**. Use `new-id` only for new records, `paths` for targets and `write-document` for all final writes within the confirmed root. Prepare system YAML and AI-managed Markdown in a unique OS temporary directory outside the root. Clean up on every exit. For reports resubmit the identical `--source-file` and `--supplement-file` sets. Keep existing `work_id` and `created_at`. Preserve the `HUMAN` region byte-for-byte. Stop and show exact conflicts. Never bypass validation or auto-repair malformed files.
 

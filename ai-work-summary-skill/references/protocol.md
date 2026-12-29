@@ -221,7 +221,7 @@ source_fingerprint: "sha256:<64 lowercase hex characters>"
 generated_at: "RFC 3339 timestamp"
 ```
 
-AI-managed headings:
+Default AI-managed daily layout (see [日报](report-writing.md#日报) for the text):
 
 ```markdown
 # YYYY-MM-DD 工作日报
@@ -232,20 +232,17 @@ AI-managed headings:
 - 对应周次：YYYY-Www
 - 生成时间：YYYY-MM-DD HH:MM:SS（北京时间）
 
-## 今日结论
 ## 按目标汇总的工作
-## 关键决定
-## 产出物与验证
-## 风险、阻断与待确认事项
-## 后续动作
+- **工作事项**　当天的处理和结果，可按需分段说明关键原因、技术细节和后续事项。
+
 ## 来源与对应周报
 ```
 
-The heading list names the allowed daily-report sections. It is not a requirement to fill every section. `报告摘要` is required. Keep `来源与对应周报` for the goal-to-source mapping and the weekly-report relationship. Other sections after `报告摘要` are optional. Use one only when it adds a fact the reader cannot already see in another section. Business reporting text should stay readable and copyable without the YAML, report summary, or source section. [report-writing.md](report-writing.md) decides what each section keeps.
+Keep `报告摘要` and `来源与对应周报`. Use only sections that add information. Other allowed headings are `今日结论`, `关键决定`, `产出物与验证`, `风险、阻断与待确认事项` and `后续动作`. Omit them if the work items already cover the point. Bullets and short paragraphs are both fine. The business text must stand alone.
 
 Keep YAML `source_work_ids`, `source_fingerprint`, `week_id`, and `weekly_report`. In the AI-managed body, keep one mapping from each reported goal to its source `work_id` values in `来源与对应周报`. Do not repeat full `work_id` values through the business body, and do not list sources both under each work item and again at the end. A goal linked to several managed records keeps every corresponding source.
 
-The report summary still uses the protocol's Chinese document type and English enum. Daily-report business text uses natural Chinese and does not need to repeat English status enums on every work item. Status judgment stays unchanged: do not upgrade unverified, in-progress, blocked, or pending-confirmation work to completed.
+Use the Chinese document type and English enum in the summary. In the daily text, express status through concrete progress, attributed results and outstanding limitations. Omit status labels and evidence commentary. Related goals may share an entry if their outcomes and differences remain clear. Never upgrade a source status or infer current status from a past handoff.
 
 Regenerate the whole AI region when managed sources change; preserve the human region exactly.
 
@@ -344,11 +341,11 @@ Apply the same goal-time, missing-time, and update-protection rules as recording
 
 ### Goal identity
 
-The unit is one work goal that has its own purpose and its own result. It is not a user instruction, a work phase, a `work_type`, a message, a turn, a file, a commit, or a tool call.
+Identify what the user wanted to achieve across the day's authorized sources. Group by that outcome before choosing a single `work_type` for the main purpose. A new request, session, environment, artifact or phase can continue the same goal.
 
-Identify the goal first, then set one `work_type` from that goal's main purpose. Investigation, design, implementation, verification, and handover notes stay in the same record when they pursue that one purpose and result. Do not create another record when that same goal appears again. An activity with its own purpose and its own result is its own goal.
+If one activity only diagnoses, implements, verifies or documents the outcome of another, keep them in one record. For example, tracing a defect, fixing it, rerunning the case and drafting its resolution note usually serve one goal, even when requested separately. Keep the earliest supported start, all contributing sources and distinct verification scopes. A later check need not change the acceptance criteria of the original goal.
 
-Keep goals separate when they only share a session, files, a project, or a work type, or when the purpose itself is uncertain. Do not collapse unrelated goals into one record. Do not record small talk, repeated phrasing, or content with no work meaning. Do not split records merely because a later verification environment differs. Do not automatically expand a goal that the user already confirmed as independently accepted and closed merely because a later verification environment, publication scope, deployment coverage, extra check, or extended requirement appeared.
+Split when the second activity has a purpose and result of its own, such as designing a reusable diagnostic tool alongside a fix. A stand-alone investigation or document can itself be the goal. Shared files, a project or a session alone are insufficient to merge. Keep uncertain goals separate. Omit small talk and repetition without new work.
 
 ### Same-day dedup
 
@@ -368,26 +365,20 @@ If any managed file in the date directory is malformed, or two files contain the
 
 ### Status and body
 
-Use the existing five statuses. Before judging status, determine the record's actual delivery goal, the completion scope the user confirmed, and evidence proportionate to that goal. Distinguish the deliverable itself from an execution report that only describes the delivery as done.
+Set one status for the work the user asked to finish. Identify that scope from the request and any later changes to it. Combining related activities in one record does not turn every follow-up into a condition for completion.
 
-- Analysis is `COMPLETED` when the requested finding is supported by logs, source, a reproduction, or other evidence named in the record.
-- A design, document, or prompt change is `COMPLETED` when that artifact is the requested deliverable and it meets the confirmed requirements. Do not downgrade every AI-produced analysis, document, or design to `UNVERIFIED`.
-- The same artifact is not `COMPLETED` when the goal was to implement, fix, migrate, clean up, publish, or deploy and that result is still missing. Code edits without the verification a fix requires stay non-complete.
-- `COMPLETED` can rest on the user's explicit confirmation that an independent review of the goal passed or that delivery met the requirements, on an actual acceptance or runtime result sufficient for that goal, or on a deliverable that can be checked in the authorized scope and meets the requirements. A tool execution result is not required. Do not mark work `UNVERIFIED` merely because the transcript has no tool result.
-- An AI completion claim, an execution-assistant result report, file existence, a Git commit, a request to publish, a user statement that something was published, a tool-call input, or an unconfirmed conclusion is not completion evidence by itself. Counts, sizes, hashes, test totals, runtimes, or result tables inside such a report do not by themselves raise the evidence level.
-- For work that must produce an actual external result, if the work clearly started and the assistant reported a result, but proportionate completion evidence is missing, keep a non-complete status. A claimed but insufficiently verified result is usually `UNVERIFIED`, and the body states the available basis and its limits.
-- If authorized evidence is insufficient, keep the verification gap. Do not open unauthorized business files, databases, archives, or other chats to raise the status.
-- If the user already confirmed the original goal as independently accepted and closed, and later verification did not overturn that conclusion, keep the original completion judgment and state the later verification scope and unconfirmed items. Rejudge the overall status when the named environment acceptance was already part of the original goal, later results show the original fix or acceptance basis was wrong, the user reopened or redefined the same goal, or earlier passage covered only partial steps while the original delivery goal remained unfinished. If the original goal is complete and later verification is incomplete, do not hide the later risk or treat a partial pass as acceptance in every environment.
-- Judge publication, functional verification, and production acceptance separately. Distinguish local, sandbox, pre-production, and production environments.
-- Missing evidence, a conflict, or an unmet goal stays `UNVERIFIED`, `IN_PROGRESS`, `BLOCKED`, or `PENDING_CONFIRMATION`. Finished substeps do not complete an unfinished overall goal. If the implementation goal is not complete, do not raise the overall status because one analysis, design, or commit stage finished.
-- A determined system mechanism can explain that mechanism and the impact it may cause. Without evidence of the specific event, do not write the cause of one incident as confirmed.
-- The certainty of the body must match the source and the record status. Do not leave an unconfirmed cause only in `证据` while earlier sections state that same cause as fact. A result supported only by a session execution reply must keep that source and limit, and must not be written in earlier sections as independently verified fact.
+- Use `COMPLETED` for an adequate finding, delivered work, successful verification or explicit acceptance within scope. For routine development, fixes, configuration, documentation and similar tasks, a consistent execution report describing the actual change and its concrete result is enough when no essential work remains. A further reply, independent review, raw tool log, commit or release is required only if the goal calls for it.
+- Separate the work delivered from any wider effect. A completed fix can have a remaining test case. Running a regression can finish with limited coverage. Say what passed and what was left open. If the user required full coverage or acceptance in a particular environment, keep that condition. Do not infer deployment, production recovery or acceptance from code changes or local tests.
+- When the goal is an actual external effect such as production rollout, service recovery, migration or deletion, require confirmation of that effect in the authorized evidence. An execution assistant's own claim, even with counts or hashes, cannot establish it alone. Plans and tool inputs do not show execution. Never look for extra evidence outside the authorized scope.
+- For unfinished work use `IN_PROGRESS` when substantive work remains underway, `BLOCKED` for an identified obstacle preventing progress, or `PENDING_CONFIRMATION` for a decision or fact that really needs confirmation. Reserve `UNVERIFIED` for a vague success claim or a materially uncertain result when none of those fits. A missing follow-up message alone creates no task.
+- Use the latest applicable evidence for the same period and scope. Reassess if the goal is reopened, a requirement remains unmet or later evidence contradicts success. Old handoffs and gaps in the summarizer's checks do not establish current review status. Keep local, sandbox, staging and production distinct.
+- State reported results with brief attribution where needed. Never present them as independently checked. A known mechanism alone cannot establish the cause of a specific incident.
 - Key numbers, units, date windows, statistical scope, and formulas must match the corresponding source. When similar metrics have different values, keep the conditions that distinguish their business scope. Do not mix samples whose calculation date, statistical window, coverage, input conditions, or units differ. Check an important difference against the evidence. If it cannot be resolved, keep the limitation. Do not splice an unverified new conclusion.
 - A completed goal may omit `started_at` and `completed_at`. Do not downgrade it for a missing clock, and do not invent one.
 
 The body still needs a meaningful Chinese H1 and a `记录摘要` derived from the frontmatter. Follow [report-writing.md](report-writing.md) for the business headings and for what stays out of them. Do not write placeholder lines such as “无”.
 
-Enough facts to describe the goal, without completion proof, still produce a non-complete record. Not enough facts to say what work occurred means no record; report insufficient factual basis. Do not invent deliverables, decisions, or risks.
+Record identifiable work even when its outcome remains uncertain. If the material cannot establish what work occurred, skip it and report insufficient factual basis. Do not invent deliverables, decisions, or risks.
 
 ### After writing
 
@@ -403,7 +394,7 @@ Report the date, the source scope actually used, any named project, whether save
 - New `work_id`: include it once.
 - Existing changed record: regenerate the relevant AI region.
 - Existing unchanged record: do not duplicate it.
-- Missing evidence: use `UNVERIFIED` or another truthful non-complete status.
+- Missing evidence for a core outcome: apply **Status and body**. Preserve established progress and any material uncertainty.
 - Ambiguous goal merge: keep items separate or ask.
 - Broken, missing, duplicated, nested, or reversed markers: stop.
 - Unknown YAML property or non-whitespace body text outside the two regions: stop.
