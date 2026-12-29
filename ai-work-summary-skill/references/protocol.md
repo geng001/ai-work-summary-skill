@@ -280,19 +280,18 @@ AI-managed headings:
 - 报告周期：YYYY-MM-DD 至 YYYY-MM-DD
 - 生成时间：YYYY-MM-DD HH:MM:SS（北京时间）
 
-## 本周结论
 ## 按目标汇总的重点工作
-## 产出物与验证
-## 关键决定
-## 能力与环境建设
-## 结转事项、风险与阻断
-## 下周计划
+
+**业务模块名称**
+
+- 本周取得的成果或进展。影响交付的限制随该项说明。
+
 ## 来源
 ```
 
-Sections after `报告摘要` are optional. Use one only when it adds a distinct fact. Do not copy a daily report into every section.
+Use one business section by default. Group short bullets by module, with each outcome and its current limits in one place. Reserve a separate section for a distinct cross-module decision, dependency or agreed plan that does not fit under a module. Existing reports with other headings remain valid.
 
-Do not concatenate daily reports mechanically. Resolve the narrative against original records and preserve missing or conflicting evidence explicitly.
+Synthesize across days and check the narrative against the original records. Make gaps or conflicts that affect the reported result explicit in the relevant bullet.
 
 Every `source_daily` value must use the normalized relative form `日报/YYYY/MM/YYYY-MM-DD 工作日报.md`; its directory must match its date, and that date must fall within `period_start` through `period_end`.
 
