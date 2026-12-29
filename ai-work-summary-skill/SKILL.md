@@ -97,7 +97,7 @@ Before creating or updating records, check all `wrk_*.md` directly in that date'
 
 ### Daily and weekly reports
 
-- **Daily.** Read only that date's managed work records, existing daily report and explicit additions. Keep all work IDs and the weekly relationship. Write a short Chinese end-of-day note to yourself. Lead with the outcome in a brief bullet per topic. Combine the same issue across records. Add just the technical context that makes the result or next step clear. Only the source section needs record-by-record coverage.
+- **Daily.** Read only that date's managed work records, existing daily report and explicit additions. Keep all work IDs and the weekly relationship. Write a brief Chinese memo for tomorrow morning. Group by goal and use [short bullets](references/report-writing.md#日报) to show what changed and what still needs attention. Only the source section needs record-by-record coverage.
 - **Weekly.** Resolve the requested week via `paths` under **Root and paths**. Use the Monday–Sunday daily reports, only their directly referenced same-day records, existing human notes and explicit additions. Cross-check the narrative against original records. Report the period and ISO week ID. Highlight outcomes, impact and material follow-up for the user's manager.
 
 Group by goal across records and days. Keep uncertain goals separate. Never use staged notes as sources. Without usable sources, report the gap and stop.

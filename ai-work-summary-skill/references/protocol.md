@@ -233,7 +233,10 @@ Default AI-managed daily layout (see [日报](report-writing.md#日报) for the 
 - 生成时间：YYYY-MM-DD HH:MM:SS（北京时间）
 
 ## 按目标汇总的工作
-- **工作事项**　当天的处理和结果，可按需分段说明关键原因、技术细节和后续事项。
+
+**工作事项**
+
+- 简述当天的结果或进展。
 
 ## 来源与对应周报
 ```
