@@ -119,6 +119,20 @@ UUIDv7 已经兼顾唯一性，其时间部分可大致反映生成先后；`wor
 
 本机 Cursor 在普通项目中已成功加载用户级安装。测试其他版本时，可临时在独立工作区准备测试副本，另选输出目录，并核对宿主实际加载的路径。
 
+### 维护已有安装
+
+在本地 Git 仓库根目录运行 [版本工具](tools/skill_version.py)。以下命令均只读，可在命令末尾加 `--target "安装目录"` 指定已有副本，默认使用用户级安装。
+
+```text
+python -B tools/skill_version.py check
+python -B tools/skill_version.py sync
+python -B tools/skill_version.py rollback <历史提交>
+```
+
+`check` 逐字节比较开发目录、Git 提交（默认 `HEAD`，可加 `--ref <提交>`）和安装目录的五个运行文件。退出码 0 表示三方一致，1 表示有差异，2 表示出错。多个提交可能包含相同的运行文件。文件一致无法证明宿主已加载该版本。
+
+`sync` 使用已提交的 `HEAD`，`rollback` 使用安装版本的历史祖先。核对目标路径和差异后，在相应命令末尾加 `--apply` 才会替换差异文件并复核全部五项。工具不切换分支。遇到未知版本、混装、缺失文件或链接时停止。更新时请避免并发编辑，写入出错时工具会尝试恢复本次改动。
+
 ## 显式调用
 
 在请求中写出 `$ai-work-summary-skill` 并指定一个动作。未选动作或同时要求多个动作时，Skill 会先请你选择。
@@ -160,6 +174,9 @@ ai-work-summary-skill/
 |-- LICENSE
 |-- .gitattributes
 |-- .gitignore
+|-- tools/
+|   |-- skill_version.py
+|   `-- test_skill_version.py
 |-- docs/
 |   |-- SKILL_CONTRACT.md
 |   `-- SKILL_VALIDATION.md

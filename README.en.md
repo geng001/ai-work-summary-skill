@@ -117,6 +117,20 @@ The helper requires Python 3.10 or later and uses only the standard library. Che
 
 On the tested Windows machine, Cursor loaded the user-level installation in a regular project. To try another version, use a temporary copy in a separate workspace, choose a separate output directory, and check which path the host actually loaded.
 
+### Maintain an existing installation
+
+Run the [version tool](tools/skill_version.py) from the local Git repository root. These commands are read-only. Append `--target "installation directory"` to select an existing copy. The default is the user installation.
+
+```text
+python -B tools/skill_version.py check
+python -B tools/skill_version.py sync
+python -B tools/skill_version.py rollback <commit>
+```
+
+`check` compares the five runtime files byte for byte across the working tree, a Git commit (`HEAD` by default, or `--ref <commit>`) and the installation. Exit code 0 means all three match, 1 indicates differences and 2 indicates an error. Multiple commits can contain the same files. Verify host loading separately.
+
+`sync` uses the committed `HEAD`. `rollback` uses an ancestor of the installed version. Review the target path and differences before appending `--apply` to either command. The tool replaces only changed files and verifies all five without switching branches. It stops on unknown or mixed versions, missing files or links. Avoid concurrent edits. On a write failure, it attempts to restore its changes.
+
 ## Explicit Invocation
 
 Name `$ai-work-summary-skill` and one action in the request. If you specify no action or several actions, the Skill asks you to choose one.
@@ -158,6 +172,9 @@ ai-work-summary-skill/
 |-- LICENSE
 |-- .gitattributes
 |-- .gitignore
+|-- tools/
+|   |-- skill_version.py
+|   `-- test_skill_version.py
 |-- docs/
 |   |-- SKILL_CONTRACT.md
 |   `-- SKILL_VALIDATION.md
